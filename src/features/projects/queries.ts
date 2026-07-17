@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { projects, tags, taskAttachments, taskPropertyColors, taskTags, tasks } from "@/db/schema";
+import { favoriteTagColors, projects, tags, taskAttachments, taskPropertyColors, taskTags, tasks } from "@/db/schema";
 import { toTaskTree, type TaskRecord } from "@/features/tasks/tree";
 import { defaultTaskQuery, filterTaskTree, hasTaskFilters, type TaskQuery } from "@/features/tasks/task-query";
 import { matchesTask, sortTasks } from "@/features/tasks/task-query";
@@ -59,9 +59,10 @@ export async function getDocumentInbox(query: TaskQuery = defaultTaskQuery) {
 }
 
 export async function getTaskTableSettings(projectId: string) {
-  const [availableTags, colors] = await Promise.all([
+  const [availableTags, colors, favoriteColors] = await Promise.all([
     db.select().from(tags).where(or(isNull(tags.projectId), eq(tags.projectId, projectId))).orderBy(tags.name),
     db.select().from(taskPropertyColors),
+    db.select().from(favoriteTagColors).orderBy(favoriteTagColors.createdAt),
   ]);
-  return { availableTags, colors };
+  return { availableTags, colors, favoriteColors: favoriteColors.map((favorite) => favorite.color) };
 }

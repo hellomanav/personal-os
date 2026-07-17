@@ -81,3 +81,9 @@ export const taskPropertyColors = pgTable("task_property_colors", {
   id: uuid("id").primaryKey().defaultRandom(), property: text("property").notNull().$type<"status" | "priority">(), value: text("value").notNull(), color: text("color").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [uniqueIndex("task_property_colors_unique_idx").on(table.property, table.value)]);
+
+export const favoriteTagColors = pgTable("favorite_tag_colors", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  color: text("color").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex("favorite_tag_colors_color_idx").on(table.color)]);

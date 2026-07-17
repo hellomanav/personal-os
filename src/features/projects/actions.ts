@@ -5,7 +5,7 @@ import { del } from "@vercel/blob";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { projects, tags, taskAttachments, taskPropertyColors, taskTags, tasks } from "@/db/schema";
+import { favoriteTagColors, projects, tags, taskAttachments, taskPropertyColors, taskTags, tasks } from "@/db/schema";
 import { descendantIds, type TaskRecord } from "@/features/tasks/tree";
 import { priorities, projectStatuses, taskStatuses } from "@/types/domain";
 
@@ -152,6 +152,13 @@ export async function updateTaskProperty(taskId: string, projectId: string, prop
   refresh(projectId);
 }
 export async function updatePropertyColor(property: "status" | "priority", value: string, color: string) { colorInput.parse(color); const allowed = property === "status" ? taskStatuses : priorities; if (!allowed.includes(value as never)) throw new Error("Unknown property value."); await db.insert(taskPropertyColors).values({ property, value, color }).onConflictDoUpdate({ target: [taskPropertyColors.property, taskPropertyColors.value], set: { color, updatedAt: new Date() } }); refresh(); }
+export async function toggleFavoriteTagColor(color: string) {
+  const value = colorInput.parse(color);
+  const existing = await db.query.favoriteTagColors.findFirst({ where: eq(favoriteTagColors.color, value) });
+  if (existing) await db.delete(favoriteTagColors).where(eq(favoriteTagColors.id, existing.id));
+  else await db.insert(favoriteTagColors).values({ color: value });
+  refresh();
+}
 export async function duplicateTask(taskId: string, projectId: string) { const task = await db.query.tasks.findFirst({ where: and(eq(tasks.id, taskId), eq(tasks.projectId, projectId), isNull(tasks.archivedAt)) }); if (!task) throw new Error("Task is unavailable."); await createTask({ projectId, parentTaskId: task.parentTaskId, title: `${task.title} copy`, description: task.description ?? "", status: "todo", priority: task.priority, dueDate: task.dueDate ?? "", focusDate: task.focusDate ?? "" }); }
 
 async function ensureActiveProject(projectId: string) { const project = await db.query.projects.findFirst({ where: and(eq(projects.id, projectId), isNull(projects.archivedAt)) }); if (!project) throw new Error("The project is unavailable."); }
