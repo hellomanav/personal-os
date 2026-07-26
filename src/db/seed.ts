@@ -1,16 +1,16 @@
 import { db } from "./index";
-import { projects, tasks, users } from "./schema";
+import { projects, tasks, user } from "./schema";
 import { todayIso } from "@/lib/date";
 import crypto from "crypto";
 
 async function seed() {
-  const existing = await db.query.users.findFirst();
+  const existing = await db.query.user.findFirst();
   if (existing) return console.log("Seed skipped: database already contains a user.");
 
   const today = todayIso();
 
   // 1. Create our mock tenant
-  const [demoUser] = await db.insert(users).values({
+  const [demoUser] = await db.insert(user).values({
     id: crypto.randomUUID(),
     email: "admin@personalos.local",
     name: "Admin User",
