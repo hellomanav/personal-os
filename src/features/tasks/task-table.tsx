@@ -1,13 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Archive, ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Paperclip, Plus, SlidersHorizontal, Star, Upload, X } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Archive, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Paperclip, Plus, SlidersHorizontal, Star, Upload, X } from "lucide-react";
 import { upload } from "@vercel/blob/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PriorityBadge, TaskStatusBadge } from "@/components/status-badge";
+import { formatDate } from "@/lib/date";
 import { archiveTask, createTag, createTask, duplicateTask, removeTaskAttachment, setTaskTags, toggleFavoriteTagColor, toggleTaskCompletion, updateTag, updateTaskProperty } from "@/features/projects/actions";
 import { priorities, priorityLabels, taskStatuses, taskStatusLabels, type Priority, type TaskStatus } from "@/types/domain";
 import type { TaskTreeNode } from "./tree";
+import { TaskForm } from "./task-form";
 
 type Tag = { id: string; name: string; color: string; projectId: string | null };
 type Color = { property: "status" | "priority"; value: string; color: string };
@@ -18,13 +23,17 @@ const priorityBackgrounds: Record<Priority, string> = { none: "#E8E8E8", high: "
 
 export function TaskTable({ projectId, tasks, availableTags, colors, favoriteColors, highlightedTaskId }: { projectId: string; tasks: TaskTreeNode[]; availableTags: Tag[]; colors: Color[]; favoriteColors: string[]; highlightedTaskId?: string }) {
   const [rootComposer, setRootComposer] = useState(false);
+  const router = useRouter(); const pathname = usePathname(); const searchParams = useSearchParams();
+  const openTask = (taskId: string) => { const next = new URLSearchParams(searchParams); next.set("task", taskId); router.push(`${pathname}?${next}`); };
+  const closeTask = () => { const next = new URLSearchParams(searchParams); next.delete("task"); router.replace(`${pathname}${next.size ? `?${next}` : ""}`); };
+  const selectedTask = highlightedTaskId ? findTask(tasks, highlightedTaskId) : undefined;
   return <div className="space-y-3">
-    <div className="flex items-center justify-between border-b pb-3">
+    <div className="flex items-center justify-between border-b border-border/70 pb-3">
       <Button size="sm" onClick={() => setRootComposer(true)}><Plus className="size-4" />New task</Button>
-      <span className="inline-flex items-center gap-2 text-xs text-muted-foreground"><SlidersHorizontal className="size-3.5" />Click a property to edit</span>
+      <span className="hidden items-center gap-2 text-xs text-muted-foreground sm:inline-flex"><SlidersHorizontal className="size-3.5" />Select a property to edit</span>
     </div>
     {rootComposer && <Composer projectId={projectId} onClose={() => setRootComposer(false)} />}
-    <div className="overflow-x-auto">
+    <div className="hidden overflow-x-auto xl:block">
       <table className="w-full min-w-[900px] border-collapse text-left text-sm">
         <thead className="border-b text-muted-foreground"><tr>
           <th className="h-13 w-[38%] px-3 text-sm font-medium">Task</th>
@@ -35,14 +44,16 @@ export function TaskTable({ projectId, tasks, availableTags, colors, favoriteCol
           <th className="h-13 px-3 text-sm font-medium">Attachments</th>
           <th className="h-13 w-10 px-3" />
         </tr></thead>
-        <tbody>{tasks.map((task) => <TaskRow key={task.id} task={task} projectId={projectId} depth={0} tags={availableTags} colors={colors} favoriteColors={favoriteColors} highlightedTaskId={highlightedTaskId} />)}</tbody>
+        <tbody>{tasks.map((task) => <TaskRow key={task.id} task={task} projectId={projectId} depth={0} tags={availableTags} colors={colors} favoriteColors={favoriteColors} highlightedTaskId={highlightedTaskId} onOpen={openTask} />)}</tbody>
       </table>
       <div className="border-t px-3 py-3 text-sm text-muted-foreground"><button type="button" className="inline-flex items-center gap-2 hover:text-foreground" onClick={() => setRootComposer(true)}><Plus className="size-4" />New task</button></div>
     </div>
+    <div className="overflow-hidden rounded-lg border bg-card xl:hidden">{tasks.length ? tasks.map((task) => <MobileTaskRow key={task.id} task={task} projectId={projectId} depth={0} onOpen={openTask} />) : <p className="px-5 py-12 text-center text-sm text-muted-foreground">No tasks match this view.</p>}</div>
+    {selectedTask && <TaskDetailPanel task={selectedTask} projectId={projectId} tags={availableTags} colors={colors} favoriteColors={favoriteColors} onClose={closeTask} />}
   </div>;
 }
 
-function TaskRow({ task, projectId, depth, tags, colors, favoriteColors, highlightedTaskId }: { task: TaskTreeNode; projectId: string; depth: number; tags: Tag[]; colors: Color[]; favoriteColors: string[]; highlightedTaskId?: string }) {
+function TaskRow({ task, projectId, depth, tags, colors, favoriteColors, highlightedTaskId, onOpen }: { task: TaskTreeNode; projectId: string; depth: number; tags: Tag[]; colors: Color[]; favoriteColors: string[]; highlightedTaskId?: string; onOpen: (taskId: string) => void }) {
   const containsHighlight = (node: TaskTreeNode): boolean => node.id === highlightedTaskId || node.children.some(containsHighlight);
   const highlighted = task.id === highlightedTaskId;
   const [expanded, setExpanded] = useState(() => containsHighlight(task));
@@ -56,7 +67,7 @@ function TaskRow({ task, projectId, depth, tags, colors, favoriteColors, highlig
       <td className="h-13 px-3 py-2"><div className="flex min-w-75 items-center gap-2.5" style={{ paddingLeft: `${depth * 28}px` }}>
         {task.children.length ? <button type="button" className="grid size-5 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => setExpanded(!expanded)} aria-label="Toggle subtasks">{expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}</button> : <span className="size-5" />}
         <input type="checkbox" checked={done} disabled={pending} onChange={(event) => start(() => toggleTaskCompletion(task.id, projectId, event.target.checked))} aria-label={`Complete ${task.title}`} />
-        <span className={`min-w-0 flex-1 truncate ${done ? "text-muted-foreground line-through" : depth === 0 ? "font-medium" : ""}`}>{task.title}</span>
+        <button type="button" onClick={() => onOpen(task.id)} className={`min-w-0 flex-1 truncate text-left hover:text-primary ${done ? "text-muted-foreground line-through" : depth === 0 ? "font-medium" : ""}`}>{task.title}</button>
         <button type="button" onClick={() => setAdding(true)} className="invisible grid size-6 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground group-hover:visible focus-visible:visible" aria-label={`Add subtask to ${task.title}`}><Plus className="size-4" /></button>
       </div></td>
       <td className="px-3 py-2"><PropertyMenu value={task.status} values={taskStatuses} labels={taskStatusLabels} background={propertyBackground("status", task.status, colors)} onChange={(value) => start(() => updateTaskProperty(task.id, projectId, "status", value))} /></td>
@@ -67,8 +78,39 @@ function TaskRow({ task, projectId, depth, tags, colors, favoriteColors, highlig
       <td className="px-3 py-2"><details className="relative"><summary className="grid size-7 cursor-pointer list-none place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"><MoreHorizontal className="size-4" /></summary><div className="absolute right-0 z-30 mt-1 w-40 rounded-lg border bg-popover p-1 shadow-lg"><MenuButton onClick={() => setAdding(true)}>Add subtask</MenuButton><MenuButton onClick={() => start(() => duplicateTask(task.id, projectId))}>Duplicate</MenuButton><MenuButton onClick={() => navigator.clipboard.writeText(`${location.origin}/projects/${projectId}?task=${task.id}`)}>Copy link</MenuButton><MenuButton danger onClick={() => confirm(`Archive ${task.title}?`) && start(() => archiveTask(task.id, projectId))}><Archive className="size-3.5" />Archive</MenuButton></div></details></td>
     </tr>
     {adding && <Composer projectId={projectId} parentTaskId={task.id} depth={depth + 1} onClose={() => setAdding(false)} />}
-    {expanded && task.children.map((child) => <TaskRow key={child.id} task={child} projectId={projectId} depth={depth + 1} tags={tags} colors={colors} favoriteColors={favoriteColors} highlightedTaskId={highlightedTaskId} />)}
+    {expanded && task.children.map((child) => <TaskRow key={child.id} task={child} projectId={projectId} depth={depth + 1} tags={tags} colors={colors} favoriteColors={favoriteColors} highlightedTaskId={highlightedTaskId} onOpen={onOpen} />)}
   </>;
+}
+
+function MobileTaskRow({ task, projectId, depth, onOpen }: { task: TaskTreeNode; projectId: string; depth: number; onOpen: (taskId: string) => void }) {
+  const [expanded, setExpanded] = useState(false); const [pending, start] = useTransition(); const done = task.status === "completed";
+  return <>
+    <article className="border-b border-border/70 p-3 last:border-0" style={{ paddingLeft: `${12 + Math.min(depth, 4) * 14}px` }}>
+      <div className="flex items-start gap-2.5">
+        <input type="checkbox" className="mt-0.5 size-4.5 shrink-0" checked={done} disabled={pending} onChange={(event) => start(() => toggleTaskCompletion(task.id, projectId, event.target.checked))} aria-label={`Complete ${task.title}`} />
+        <button type="button" onClick={() => onOpen(task.id)} className="min-w-0 flex-1 text-left"><span className={`block truncate text-sm ${depth === 0 ? "font-medium" : ""} ${done ? "text-muted-foreground line-through" : ""}`}>{task.title}</span><span className="mt-1.5 flex flex-wrap items-center gap-1.5"><TaskStatusBadge status={task.status} /><PriorityBadge priority={task.priority} />{task.dueDate && <span className="inline-flex items-center gap-1 text-[0.65rem] text-muted-foreground"><CalendarDays className="size-3" />{formatDate(task.dueDate)}</span>}{task.attachmentCount > 0 && <span className="inline-flex items-center gap-1 text-[0.65rem] text-muted-foreground"><Paperclip className="size-3" />{task.attachmentCount}</span>}</span></button>
+        {task.children.length > 0 && <button type="button" onClick={() => setExpanded(!expanded)} className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted" aria-label={expanded ? "Collapse subtasks" : "Expand subtasks"}>{expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}</button>}
+      </div>
+    </article>
+    {expanded && task.children.map((child) => <MobileTaskRow key={child.id} task={child} projectId={projectId} depth={depth + 1} onOpen={onOpen} />)}
+  </>;
+}
+
+function TaskDetailPanel({ task, projectId, tags, colors, favoriteColors, onClose }: { task: TaskTreeNode; projectId: string; tags: Tag[]; colors: Color[]; favoriteColors: string[]; onClose: () => void }) {
+  const [pending, start] = useTransition(); const done = task.status === "completed";
+  return <Dialog open onOpenChange={(value) => !value && onClose()}><DialogContent className="inset-y-0 left-auto right-0 top-0 h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 content-start overflow-y-auto rounded-none border-y-0 border-r-0 p-0 sm:max-w-lg" showCloseButton>
+    <DialogHeader className="border-b px-5 pb-5 pt-6 pr-14"><p className="eyebrow">Task details</p><DialogTitle className={`text-xl font-semibold leading-snug ${done ? "text-muted-foreground line-through" : ""}`}>{task.title}</DialogTitle><DialogDescription>{task.description || "No description has been added yet."}</DialogDescription></DialogHeader>
+    <div className="space-y-6 px-5 py-5">
+      <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant={done ? "outline" : "default"} disabled={pending} onClick={() => start(() => toggleTaskCompletion(task.id, projectId, !done))}>{done ? "Mark incomplete" : "Complete task"}</Button><TaskForm projectId={projectId} task={task} /><TaskForm projectId={projectId} parentTaskId={task.id} /></div>
+      <section aria-labelledby="task-properties-heading"><h3 id="task-properties-heading" className="eyebrow mb-3">Properties</h3><dl className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-3 gap-y-4 rounded-lg border bg-muted/20 p-4 text-sm"><dt className="text-xs text-muted-foreground">Status</dt><dd><PropertyMenu value={task.status} values={taskStatuses} labels={taskStatusLabels} background={propertyBackground("status", task.status, colors)} onChange={(value) => start(() => updateTaskProperty(task.id, projectId, "status", value))} /></dd><dt className="text-xs text-muted-foreground">Priority</dt><dd><PropertyMenu value={task.priority} values={priorities} labels={priorityLabels} background={propertyBackground("priority", task.priority, colors)} onChange={(value) => start(() => updateTaskProperty(task.id, projectId, "priority", value))} /></dd><dt className="text-xs text-muted-foreground">Due date</dt><dd><DateCell value={task.dueDate} onChange={(value) => start(() => updateTaskProperty(task.id, projectId, "dueDate", value))} /></dd><dt className="text-xs text-muted-foreground">Focus date</dt><dd><DateCell value={task.focusDate} onChange={(value) => start(() => updateTaskProperty(task.id, projectId, "focusDate", value))} /></dd><dt className="text-xs text-muted-foreground">Tags</dt><dd><TagCell task={task} projectId={projectId} available={tags} favoriteColors={favoriteColors} /></dd><dt className="text-xs text-muted-foreground">Attachments</dt><dd><AttachmentCell task={task} projectId={projectId} /></dd></dl></section>
+      {task.children.length > 0 && <section><h3 className="eyebrow mb-3">Subtasks · {task.children.length}</h3><div className="divide-y rounded-lg border">{task.children.map((child) => <div key={child.id} className="flex items-center gap-2 px-3 py-2.5 text-sm"><span className={`size-2 rounded-full ${child.status === "completed" ? "bg-emerald-500" : "bg-muted-foreground/40"}`} /><span className={child.status === "completed" ? "text-muted-foreground line-through" : ""}>{child.title}</span></div>)}</div></section>}
+      <section className="border-t pt-5"><button type="button" disabled={pending} onClick={() => start(async () => { await duplicateTask(task.id, projectId); })} className="mr-4 text-xs font-medium text-muted-foreground hover:text-foreground">Duplicate task</button><button type="button" disabled={pending} onClick={() => start(async () => { await archiveTask(task.id, projectId); onClose(); })} className="text-xs font-medium text-destructive hover:underline">Archive task</button></section>
+    </div>
+  </DialogContent></Dialog>;
+}
+
+function findTask(nodes: TaskTreeNode[], taskId: string): TaskTreeNode | undefined {
+  for (const node of nodes) { if (node.id === taskId) return node; const child = findTask(node.children, taskId); if (child) return child; }
 }
 
 function PropertyMenu({ value, values, labels, background, onChange }: { value: string; values: readonly string[]; labels: Record<string, string>; background: string; onChange: (value: string) => void }) {
@@ -123,5 +165,5 @@ function propertyBackground(property: "status" | "priority", value: string, colo
 function propertyBackgroundForValue(value: string) { return value in statusBackgrounds ? statusBackgrounds[value as TaskStatus] : priorityBackgrounds[value as Priority]; }
 function tagBackground(color: string) { return tagPalette.includes(color) ? color : `${color}26`; }
 function toIsoDate(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; }
-function formatCalendarDate(value: string) { return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${value}T12:00:00`)); }
+function formatCalendarDate(value: string) { return new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${value}T12:00:00`)); }
 function calendarDays(month: Date) { const start = new Date(month.getFullYear(), month.getMonth(), 1); const first = new Date(start); first.setDate(1 - start.getDay()); return Array.from({ length: 35 }, (_, index) => { const date = new Date(first); date.setDate(first.getDate() + index); return { date, inMonth: date.getMonth() === month.getMonth() }; }); }

@@ -43,9 +43,13 @@ export async function getProjectDetail(projectId: string, query: TaskQuery = def
 }
 
 export async function getArchivedProjects() {
-  const archivedProjects = await db.select().from(projects).where(isNotNull(projects.archivedAt)).orderBy(desc(projects.archivedAt));
-  const archivedTasks = await db.select().from(tasks).where(isNotNull(tasks.archivedAt)).orderBy(desc(tasks.archivedAt));
-  return { archivedProjects, archivedTasks };
+  const [archivedProjects, archivedTasks, projectRows] = await Promise.all([
+    db.select().from(projects).where(isNotNull(projects.archivedAt)).orderBy(desc(projects.archivedAt)),
+    db.select().from(tasks).where(isNotNull(tasks.archivedAt)).orderBy(desc(tasks.archivedAt)),
+    db.select({ id: projects.id, name: projects.name }).from(projects),
+  ]);
+  const projectNames = new Map(projectRows.map((project) => [project.id, project.name]));
+  return { archivedProjects, archivedTasks: archivedTasks.map((task) => ({ ...task, projectName: projectNames.get(task.projectId) ?? "Unknown project" })) };
 }
 
 export async function getDocumentInbox(query: TaskQuery = defaultTaskQuery) {

@@ -56,14 +56,22 @@ async function getOrCreateInbox() {
   return inbox;
 }
 
-export async function quickCaptureTask(title: string, projectId?: string) {
-  const trimmedTitle = z.string().trim().min(1, "Task title is required.").max(160).parse(title);
-  const project = projectId
-    ? await db.query.projects.findFirst({ where: and(eq(projects.id, projectId), isNull(projects.archivedAt)) })
+const quickCaptureInput = z.object({
+  title: z.string().trim().min(1, "Task title is required.").max(160),
+  projectId: z.string().uuid().optional().or(z.literal("")).transform((value) => value || undefined),
+  dueDate: optionalDate,
+  priority: z.enum(priorities).default("none"),
+  status: z.enum(taskStatuses).default("todo"),
+});
+
+export async function quickCaptureTask(input: z.input<typeof quickCaptureInput>) {
+  const value = quickCaptureInput.parse(input);
+  const project = value.projectId
+    ? await db.query.projects.findFirst({ where: and(eq(projects.id, value.projectId), isNull(projects.archivedAt)) })
     : await getOrCreateInbox();
   if (!project) throw new Error("The selected project is unavailable.");
   const [last] = await db.select({ last: max(tasks.order) }).from(tasks).where(and(eq(tasks.projectId, project.id), isNull(tasks.parentTaskId)));
-  await db.insert(tasks).values({ projectId: project.id, title: trimmedTitle, status: "todo", priority: "none", order: (last?.last ?? 0) + 1 });
+  await db.insert(tasks).values({ projectId: project.id, title: value.title, status: value.status, priority: value.priority, dueDate: value.dueDate, order: (last?.last ?? 0) + 1 });
   refresh(project.id);
 }
 
