@@ -1,13 +1,13 @@
 # Personal OS handoff
 
-Updated 2026-12-13 02:43 IST · Codex · [Plan and decisions](PLAN.md)
+Updated 2026-12-13 02:49 IST · Codex · [Plan and decisions](PLAN.md)
 
 **Next milestone selected by the user — verify the collaborator preview.** Next.js compiled the pages. Local PostgreSQL refused the connection and both page requests failed.
 
 ## Checkout
 
 - Branch `codex/preview-collaborator-refactor` tracks `origin/codex/preview-collaborator-refactor`. The application baseline tested here was `c73f1c6`, the merge of collaborator PR #2.
-- This portability commit adds the handoff, IDE instructions and setup documentation to that baseline. No application code, dependency manifests, lockfiles, private environment files or database records changed.
+- Portability commit `57b5549` added the handoff, IDE instructions and setup documentation to that baseline. The follow-up aligns `AGENTS.md` and `PLAN.md` across branches and updates this handoff. The application baseline is unchanged.
 - In a fresh clone, check out the preview branch and follow [local setup](README.md). Check `git status -sb` and `git log -1 --oneline` before resuming.
 
 ## Completed in this session

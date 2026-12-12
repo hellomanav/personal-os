@@ -38,3 +38,4 @@ There is no test script. For app changes run typecheck, lint and build, then exe
 1. In every conversation, record new choices and deliberately rejected approaches in `PLAN.md` as they occur. Include reasons and distinguish proposals, deferred work and implemented changes.
 2. Before finishing or switching IDEs, refresh `HANDOFF.md` with the branch, commit, changed paths, checks actually run, blockers, services, ports and ordered next steps. Clear superseded items after merging.
 3. Use dated notes under `.agents/handoffs/` for separate conversations. Merge their decisions into the master files, keeping shared rules here. Never copy credentials or raw transcripts into project notes.
+4. Start new work from updated `master` unless a task needs a different base. On a new branch, refresh `HANDOFF.md` with the branch name and starting commit. Keep the shared plan and IDE pointers, and verify paths, commands and migration history against the checkout.
