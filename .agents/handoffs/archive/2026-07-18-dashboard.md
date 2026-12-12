@@ -1,6 +1,6 @@
 # Dashboard and editable design
 
-2026-07-18 23:34 IST · Codex · Create task dashboard UI · Consolidated into [PLAN.md](../../PLAN.md) on 2026-12-13
+2026-07-18 23:34 IST · Codex · Create task dashboard UI · Consolidated into [PLAN.md](../../../PLAN.md) on 2026-12-13
 
 ## Summary and scope
 

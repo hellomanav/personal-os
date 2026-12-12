@@ -1,6 +1,6 @@
 # Portable project review
 
-2026-12-13 02:15 IST · Codex · Update project as a portable skill · Consolidated into [PLAN.md](../../PLAN.md) on 2026-12-13
+2026-12-13 02:15 IST · Codex · Update project as a portable skill · Consolidated into [PLAN.md](../../../PLAN.md) on 2026-12-13
 
 ## Summary and scope
 
@@ -24,4 +24,4 @@ Regenerating stale Next route types restored typecheck. ESLint reported seven er
 
 ## Constraints and next steps
 
-Restore a reachable test database, repeat the page checks and record the results. See [HANDOFF.md](../../HANDOFF.md) for the sequence.
+Restore a reachable test database, repeat the page checks and record the results. See [HANDOFF.md](../../../HANDOFF.md) for the sequence.
