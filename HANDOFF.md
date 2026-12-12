@@ -14,7 +14,7 @@ Updated 2026-12-13 02:49 IST · Codex · [Plan and decisions](PLAN.md)
 
 - Updated `AGENTS.md` and `README.md` with the installed Next.js rule, real paths, setup and checks. Kept the `CLAUDE.md` import. Added `GEMINI.md` and `.cursor/rules/project.mdc`.
 - Updated `.gitignore` to allow only the root `.env.example` through the environment-file exclusions. Replaced generic example credentials with blank fields.
-- Created `PLAN.md`, `HANDOFF.md` and [six session summaries](.agents/handoffs/) covering the MVP, redesign, dashboard, architecture, collaborator preview and this review. The plan reconciles older feature paths and branch-specific changes.
+- Created `PLAN.md`, `HANDOFF.md` and [six archived session summaries](.agents/handoffs/archive/) covering the MVP, redesign, dashboard, architecture, collaborator preview and this review. The plan reconciles older feature paths and branch-specific changes.
 - Preserved stale generated files under ignored `.next/old-dev-types-20261213` and `.next/old-dev-20261213`. The original dev route map contained no routes. A subsequent webpack start hit a Windows directory removal error in the old build cache. Starting with a fresh dev cache got past both issues.
 
 ## Verification on this branch
@@ -23,7 +23,7 @@ Updated 2026-12-13 02:49 IST · Codex · [Plan and decisions](PLAN.md)
 | --- | --- |
 | `git status -sb`, `git diff --stat`, `git log -20 --oneline`, `git branch -vv` | Checked current worktree and branch history. |
 | `pnpm exec next typegen` and `npm run typecheck` | Passed after setting aside stale generated files. Typecheck passed again after the preview stopped. |
-| `npm run lint` | Failed with seven explicit `any` errors and two unused imports. See paths below. |
+| `npm run lint` | Failed with seven explicit `any` errors and two unused-import warnings. See paths below. |
 | `node node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1 --port 3000` | Next 16.2.10 started and compiled with webpack. Stopped after testing. Default Turbopack mode was not retested. |
 | Local HTTP GETs to `/` and `/projects` | Both returned 500. Server logs showed `ECONNREFUSED` during database queries. Neither response contained a page heading. |
 | Temporary Git index and local link checks | All 14 changes passed whitespace checks. All 28 relative links resolved, the three IDE pointers reference AGENTS.md and only the blank environment example was included. |

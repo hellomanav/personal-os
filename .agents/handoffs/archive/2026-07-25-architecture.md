@@ -1,6 +1,6 @@
 # Architecture walkthrough
 
-2026-07-25 04:42 IST · Codex · Explain project architecture · Consolidated into [PLAN.md](../../PLAN.md) on 2026-12-13
+2026-07-25 04:42 IST · Codex · Explain project architecture · Consolidated into [PLAN.md](../../../PLAN.md) on 2026-12-13
 
 ## Summary and scope
 
